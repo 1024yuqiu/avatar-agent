@@ -1,0 +1,182 @@
+{
+  "schema": "avatar-state-machine",
+  "version": "1.0.0",
+  "description": "数字人前端状态机转移配置（一期第 1 单设计样例）。前端状态机（第三期）与后端参考实现读同一份文件。数值为设计初值，第三期接上真实播放器后按实测调；任何改动先过 python -m avatar_agent check-config。设计说明见 docs/architecture.md 第 6 章。",
+  "initial_state": "idle",
+  "states": {
+    "idle": {
+      "label": "待机",
+      "min_dwell_ms": 300,
+      "mic": "open",
+      "clip_policy": "single_loop",
+      "handles": [],
+      "timers": []
+    },
+    "listening": {
+      "label": "聆听",
+      "min_dwell_ms": 500,
+      "mic": "open",
+      "clip_policy": "single_loop",
+      "handles": ["user_speech_start"],
+      "timers": [
+        {
+          "name": "listening_max",
+          "after_ms": 30000,
+          "start_on": ["@entry"],
+          "cancel_on": [],
+          "emit": "listening_timeout",
+          "description": "单问说话总长封顶，到点强制判停进入思考"
+        },
+        {
+          "name": "listening_no_speech",
+          "after_ms": 8000,
+          "start_on": ["@entry:interrupt"],
+          "cancel_on": ["user_speech_start"],
+          "emit": "listening_no_speech",
+          "description": "打断后回到聆听但用户迟迟不开口，回待机"
+        }
+      ]
+    },
+    "thinking": {
+      "label": "思考",
+      "min_dwell_ms": 600,
+      "mic": "gated",
+      "clip_policy": "single_loop",
+      "handles": ["asr_done"],
+      "timers": [
+        {
+          "name": "thinking_max",
+          "after_ms": 15000,
+          "start_on": ["@entry"],
+          "cancel_on": [],
+          "emit": "thinking_timeout",
+          "description": "ASR+检索+生成+TTS 首包总等待封顶，超时走兜底致歉"
+        }
+      ]
+    },
+    "speaking": {
+      "label": "说话",
+      "min_dwell_ms": 300,
+      "mic": "gated",
+      "clip_policy": "random_no_repeat",
+      "handles": ["audio_idle", "audio_resume"],
+      "timers": [
+        {
+          "name": "speaking_silence",
+          "after_ms": 2000,
+          "start_on": ["@entry", "audio_idle"],
+          "cancel_on": ["audio_resume"],
+          "emit": "playback_stalled",
+          "description": "首句起播后迟迟没真正出声，或播放队列空了 2 秒还没新音频、也没收到播报结束：强制回落待机，防止无声动嘴"
+        },
+        {
+          "name": "speaking_max",
+          "after_ms": 120000,
+          "start_on": ["@entry"],
+          "cancel_on": [],
+          "emit": "playback_overrun",
+          "description": "单次播报总长封顶，防止事件丢失导致卡在说话"
+        }
+      ]
+    },
+    "fallback": {
+      "label": "兜底",
+      "min_dwell_ms": 600,
+      "mic": "gated",
+      "clip_policy": "single_loop",
+      "handles": ["audio_idle", "audio_resume"],
+      "timers": [
+        {
+          "name": "fallback_silence",
+          "after_ms": 2000,
+          "start_on": ["@entry", "audio_idle"],
+          "cancel_on": ["audio_resume"],
+          "emit": "playback_stalled",
+          "description": "兜底话术迟迟不出声（缓存音频加载失败）或播完未回落：强制回落待机"
+        },
+        {
+          "name": "fallback_max",
+          "after_ms": 20000,
+          "start_on": ["@entry"],
+          "cancel_on": [],
+          "emit": "playback_overrun",
+          "description": "兜底播报总长封顶"
+        }
+      ]
+    }
+  },
+  "events": {
+    "user_speech_start": {"source": "vad", "label": "用户开口", "description": "VAD 连续检测到语音超过 vad.speech_start_min_ms"},
+    "vad_end": {"source": "vad", "label": "判停", "description": "语音后静音超过 vad.end_silence_ms，且有效语音不短于 vad.min_speech_ms"},
+    "speech_discarded": {"source": "vad", "label": "判为噪声", "description": "判停时有效语音短于 vad.min_speech_ms，不送 ASR"},
+    "listening_timeout": {"source": "timer", "label": "说话超长", "description": "listening_max 到点，强制判停"},
+    "listening_no_speech": {"source": "timer", "label": "聆听无人开口", "description": "listening_no_speech 到点"},
+    "asr_done": {"source": "backend", "label": "ASR 完成", "description": "只更新字幕，不换状态"},
+    "asr_empty": {"source": "backend", "label": "ASR 结果为空", "description": "转写为空或全是语气词"},
+    "refusal": {"source": "backend", "label": "拒答判定", "description": "检索无结果、置信度低或敏感越界，kb_answer 流以 refusal 事件结束"},
+    "pipeline_error": {"source": "backend", "label": "链路出错", "description": "ASR/LLM/TTS 任一环节报错"},
+    "thinking_timeout": {"source": "timer", "label": "思考超时", "description": "thinking_max 到点"},
+    "tts_first_chunk": {"source": "player", "label": "首包起播", "description": "播放器拿到答案首段音频并获准起播的那一刻（见 alignment）"},
+    "audio_idle": {"source": "player", "label": "播放队列暂空", "description": "当前句播完、下一句音频未到"},
+    "audio_resume": {"source": "player", "label": "恢复出声", "description": "一句音频真正开始出声（含首句；说话、兜底都发）"},
+    "playback_end": {"source": "player", "label": "播报结束", "description": "答案流已结束且队列中音频全部播完"},
+    "playback_stalled": {"source": "timer", "label": "无声超时", "description": "speaking_silence / fallback_silence 到点"},
+    "playback_overrun": {"source": "timer", "label": "播报超长", "description": "speaking_max / fallback_max 到点"},
+    "interrupt": {"source": "console", "label": "打断", "bypass_dwell": true, "description": "点击或按键打断：立即停播、清空待播队列、取消在途请求"},
+    "session_reset": {"source": "console", "label": "重置会话", "bypass_dwell": true, "description": "演示控制台一键重置"},
+    "force_state": {"source": "console", "label": "强制切换", "bypass_dwell": true, "requires_target": true, "description": "演示控制台手动切到任一状态，只供调试与素材检查", "effects": ["stop_playback", "abort_requests"]}
+  },
+  "transitions": [
+    {"id": "T01", "from": "idle", "event": "user_speech_start", "to": "listening", "rule": "H1 用户开口→聆听", "effects": []},
+    {"id": "T02", "from": "listening", "event": "vad_end", "to": "thinking", "rule": "H2 判停→思考", "effects": []},
+    {"id": "T03", "from": "listening", "event": "listening_timeout", "to": "thinking", "rule": "说话超长强制判停，等同判停", "effects": []},
+    {"id": "T04", "from": "listening", "event": "speech_discarded", "to": "idle", "rule": "噪声误触发，回待机", "effects": []},
+    {"id": "T05", "from": "listening", "event": "listening_no_speech", "to": "idle", "rule": "打断后无人开口，回待机", "effects": []},
+    {"id": "T06", "from": "thinking", "event": "tts_first_chunk", "to": "speaking", "rule": "H3 TTS 首包到达→说话", "effects": []},
+    {"id": "T07", "from": "thinking", "event": "refusal", "to": "fallback", "rule": "H5 拒答判定→兜底", "fallback_kind": "out_of_scope", "effects": []},
+    {"id": "T08", "from": "thinking", "event": "asr_empty", "to": "fallback", "rule": "没听清，致歉请重说", "fallback_kind": "not_heard", "effects": []},
+    {"id": "T09", "from": "thinking", "event": "pipeline_error", "to": "fallback", "rule": "链路出错，致歉", "fallback_kind": "system_error", "effects": ["abort_requests"]},
+    {"id": "T10", "from": "thinking", "event": "thinking_timeout", "to": "fallback", "rule": "等待超时，致歉", "fallback_kind": "system_error", "effects": ["abort_requests"]},
+    {"id": "T11", "from": "thinking", "event": "interrupt", "to": "listening", "rule": "H6 打断→取消在途请求并回聆听", "effects": ["abort_requests"]},
+    {"id": "T12", "from": "speaking", "event": "playback_end", "to": "idle", "rule": "H4 播报结束→待机", "effects": []},
+    {"id": "T13", "from": "speaking", "event": "playback_stalled", "to": "idle", "rule": "无声超时强制回落", "effects": ["stop_playback", "abort_requests", "mark_truncated"]},
+    {"id": "T14", "from": "speaking", "event": "playback_overrun", "to": "idle", "rule": "播报超长强制回落", "effects": ["stop_playback", "abort_requests", "mark_truncated"]},
+    {"id": "T15", "from": "speaking", "event": "pipeline_error", "to": "idle", "rule": "播到一半 TTS 出错：停播回待机，字幕注明", "effects": ["stop_playback", "abort_requests", "mark_truncated"]},
+    {"id": "T16", "from": "speaking", "event": "interrupt", "to": "listening", "rule": "H6 打断→立即停播并回聆听", "effects": ["stop_playback", "abort_requests", "mark_truncated"]},
+    {"id": "T17", "from": "fallback", "event": "playback_end", "to": "idle", "rule": "H5 兜底话术播完→待机", "effects": []},
+    {"id": "T18", "from": "fallback", "event": "playback_stalled", "to": "idle", "rule": "兜底无声超时强制回落", "effects": ["stop_playback", "abort_requests"]},
+    {"id": "T19", "from": "fallback", "event": "playback_overrun", "to": "idle", "rule": "兜底播报超长强制回落", "effects": ["stop_playback", "abort_requests"]},
+    {"id": "T20", "from": "fallback", "event": "pipeline_error", "to": "idle", "rule": "兜底音频出错：停播回待机", "effects": ["stop_playback", "abort_requests"]},
+    {"id": "T21", "from": "fallback", "event": "interrupt", "to": "listening", "rule": "H6 打断→立即停播并回聆听", "effects": ["stop_playback", "abort_requests"]},
+    {"id": "T22", "from": "*", "event": "session_reset", "to": "idle", "rule": "一键重置：任何状态回待机", "effects": ["stop_playback", "abort_requests"]}
+  ],
+  "effects": {
+    "stop_playback": "播放器立即停播并清空待播音频队列",
+    "abort_requests": "中止在途的 asr_transcribe / kb_answer / tts_synthesize 请求（断开连接，服务端停止生成）",
+    "mark_truncated": "字幕标注「回答已中断」，本轮在日志中记为截断"
+  },
+  "fallback_kinds": {
+    "out_of_scope": "答不了：致歉 + 说明没查到 + 给出可问范围示例（话术 3–4 个变体轮换，第四期）",
+    "not_heard": "没听清：致歉 + 请再说一次",
+    "system_error": "出错或超时：致歉 + 请稍后再问"
+  },
+  "vad": {
+    "speech_start_min_ms": 200,
+    "end_silence_ms": 700,
+    "min_speech_ms": 400
+  },
+  "alignment": {
+    "audio_start_gated_by_state": true,
+    "max_av_offset_ms": 150
+  },
+  "presentation": {
+    "crossfade_ms": 200,
+    "preload": "all_on_page_load",
+    "degrade": {
+      "mode": "static_image_breathing",
+      "trigger": "clip_load_error",
+      "scale_max": 1.02,
+      "period_ms": 4000
+    }
+  }
+}

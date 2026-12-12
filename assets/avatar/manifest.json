@@ -1,0 +1,437 @@
+{
+  "schema_version": "1.0.0",
+  "$comment": "素材清单。7 段状态视频均已生成并通过抽帧核对（clips 里 status=accepted），源图只有 main 一张（status=ready），各状态视频都由它驱动生成。字段说明见 docs/architecture.md 第 7 章与 manifest.schema.json。",
+  "avatar": {
+    "avatar_id": "avatar-01",
+    "display_name": "前台助理（虚拟形象）",
+    "origin": "ai_generated",
+    "real_person_photo_used": false,
+    "license_note": "AI 生成的虚构人物，未使用任何真人照片。SadTalker 按其仓库 LICENSE 使用；语音由 edge-tts 合成，使用条款需另行核对。",
+    "notes": "源图已生成（production/source-images/main.png）：AI 生成人物，正脸、光线均匀、嘴部无遮挡、纯色或办公背景。"
+  },
+  "render_spec": {
+    "width": 512,
+    "height": 512,
+    "fps": 25,
+    "container": "mp4",
+    "video_codec": "h264",
+    "clip_seconds_min": 4,
+    "clip_seconds_max": 8
+  },
+  "source_images": [
+    {
+      "image_id": "main",
+      "role": "主图：说话与待机共用",
+      "file": "production/source-images/main.png",
+      "origin": "ai_generated",
+      "derived_from": null,
+      "generator": {
+        "tool": "diffusers StableDiffusionXLPipeline",
+        "version": "stabilityai/stable-diffusion-xl-base-1.0 + madebyollin/sdxl-vae-fp16-fix, diffusers 0.36.0, seed 20261123",
+        "prompt_file": "production/notebooks/avatar_production.ipynb"
+      },
+      "license_note": "虚构人物；SDXL base 1.0 按其模型卡许可（CreativeML OpenRAIL++-M）使用。",
+      "status": "ready"
+    }
+  ],
+  "states": {
+    "idle": {
+      "degrade_image": "assets/avatar/states/idle/degrade.png",
+      "clips": [
+        "idle-01"
+      ]
+    },
+    "listening": {
+      "degrade_image": "assets/avatar/states/listening/degrade.png",
+      "clips": [
+        "listening-01"
+      ]
+    },
+    "thinking": {
+      "degrade_image": "assets/avatar/states/thinking/degrade.png",
+      "clips": [
+        "thinking-01"
+      ]
+    },
+    "speaking": {
+      "degrade_image": "assets/avatar/states/speaking/degrade.png",
+      "clips": [
+        "speaking-01",
+        "speaking-02",
+        "speaking-03"
+      ]
+    },
+    "fallback": {
+      "degrade_image": "assets/avatar/states/fallback/degrade.png",
+      "clips": [
+        "fallback-01"
+      ]
+    }
+  },
+  "clips": [
+    {
+      "clip_id": "idle-01",
+      "state": "idle",
+      "file": "assets/avatar/states/idle/idle-01.mp4",
+      "variant": "轻微呼吸、眨眼",
+      "status": "accepted",
+      "duration_s": 5.52,
+      "width": 512,
+      "height": 512,
+      "fps": 25,
+      "source_image": "main",
+      "driving_audio": {
+        "file": "production/driving-audio/near-silence-06s.wav",
+        "kind": "near_silence",
+        "script": null,
+        "producer": "ffmpeg:anoisesrc",
+        "duration_s": 6.0
+      },
+      "generator": {
+        "tool": "SadTalker",
+        "version": "repo@cd4c046 + v0.0.2-rc 权重",
+        "commit": "cd4c0465ae0b54a6f85af57f5c65fec9fe23e7f8",
+        "model_tier": "256",
+        "enhancer": "none",
+        "params": {
+          "preprocess": "crop",
+          "still": true,
+          "expression_scale": 1.0,
+          "pose_style": 0,
+          "batch_size": 2
+        }
+      },
+      "generation": {
+        "elapsed_s": 94.6,
+        "gpu": "Tesla T4",
+        "generated_at": "2026-12-11T06:27:42+00:00",
+        "notebook": "production/notebooks/avatar_production.ipynb",
+        "attempts": 1
+      },
+      "loop": {
+        "method": "crossfade",
+        "crossfade_ms": 500,
+        "loop_in_s": 0.0,
+        "loop_out_s": 5.52
+      },
+      "review": {
+        "consistency": "pass",
+        "reviewed_at": "2026-12-11",
+        "frames_checked": 2,
+        "notes": "抽帧核对：与源图同一人、口型与状态相符、无变形；idle 首尾帧近一致，循环接缝不可见。"
+      }
+    },
+    {
+      "clip_id": "listening-01",
+      "state": "listening",
+      "file": "assets/avatar/states/listening/listening-01.mp4",
+      "variant": "侧头专注、偶尔点头",
+      "status": "accepted",
+      "duration_s": 5.52,
+      "width": 512,
+      "height": 512,
+      "fps": 25,
+      "source_image": "main",
+      "driving_audio": {
+        "file": "production/driving-audio/near-silence-06s.wav",
+        "kind": "near_silence",
+        "script": null,
+        "producer": "ffmpeg:anoisesrc",
+        "duration_s": 6.0
+      },
+      "generator": {
+        "tool": "SadTalker",
+        "version": "repo@cd4c046 + v0.0.2-rc 权重",
+        "commit": "cd4c0465ae0b54a6f85af57f5c65fec9fe23e7f8",
+        "model_tier": "256",
+        "enhancer": "none",
+        "params": {
+          "preprocess": "crop",
+          "still": true,
+          "expression_scale": 1.0,
+          "pose_style": 0,
+          "batch_size": 2
+        }
+      },
+      "generation": {
+        "elapsed_s": 67.3,
+        "gpu": "Tesla T4",
+        "generated_at": "2026-12-11T06:29:07+00:00",
+        "notebook": "production/notebooks/avatar_production.ipynb",
+        "attempts": 1
+      },
+      "loop": {
+        "method": "crossfade",
+        "crossfade_ms": 500,
+        "loop_in_s": 0.0,
+        "loop_out_s": 5.52
+      },
+      "review": {
+        "consistency": "pass",
+        "reviewed_at": "2026-12-11",
+        "frames_checked": 1,
+        "notes": "抽帧核对：与源图同一人、口型与状态相符、无变形；idle 首尾帧近一致，循环接缝不可见。"
+      }
+    },
+    {
+      "clip_id": "thinking-01",
+      "state": "thinking",
+      "file": "assets/avatar/states/thinking/thinking-01.mp4",
+      "variant": "目光上移、若有所思",
+      "status": "accepted",
+      "duration_s": 5.52,
+      "width": 512,
+      "height": 512,
+      "fps": 25,
+      "source_image": "main",
+      "driving_audio": {
+        "file": "production/driving-audio/near-silence-06s.wav",
+        "kind": "near_silence",
+        "script": null,
+        "producer": "ffmpeg:anoisesrc",
+        "duration_s": 6.0
+      },
+      "generator": {
+        "tool": "SadTalker",
+        "version": "repo@cd4c046 + v0.0.2-rc 权重",
+        "commit": "cd4c0465ae0b54a6f85af57f5c65fec9fe23e7f8",
+        "model_tier": "256",
+        "enhancer": "none",
+        "params": {
+          "preprocess": "crop",
+          "still": true,
+          "expression_scale": 1.0,
+          "pose_style": 0,
+          "batch_size": 2
+        }
+      },
+      "generation": {
+        "elapsed_s": 69.9,
+        "gpu": "Tesla T4",
+        "generated_at": "2026-12-11T06:30:34+00:00",
+        "notebook": "production/notebooks/avatar_production.ipynb",
+        "attempts": 1
+      },
+      "loop": {
+        "method": "crossfade",
+        "crossfade_ms": 500,
+        "loop_in_s": 0.0,
+        "loop_out_s": 5.52
+      },
+      "review": {
+        "consistency": "pass",
+        "reviewed_at": "2026-12-11",
+        "frames_checked": 1,
+        "notes": "抽帧核对：与源图同一人、口型与状态相符、无变形；idle 首尾帧近一致，循环接缝不可见。"
+      }
+    },
+    {
+      "clip_id": "speaking-01",
+      "state": "speaking",
+      "file": "assets/avatar/states/speaking/speaking-01.mp4",
+      "variant": "平静",
+      "status": "accepted",
+      "duration_s": 6.0,
+      "width": 512,
+      "height": 512,
+      "fps": 25,
+      "source_image": "main",
+      "driving_audio": {
+        "file": "production/driving-audio/speaking-01.wav",
+        "kind": "speech",
+        "script": "您好，我是屿杉科技的智能助理，可以解答公司制度和IT使用问题。",
+        "producer": "tts:edge-tts",
+        "duration_s": 6.48
+      },
+      "generator": {
+        "tool": "SadTalker",
+        "version": "repo@cd4c046 + v0.0.2-rc 权重",
+        "commit": "cd4c0465ae0b54a6f85af57f5c65fec9fe23e7f8",
+        "model_tier": "512",
+        "enhancer": "gfpgan",
+        "params": {
+          "preprocess": "crop",
+          "still": true,
+          "expression_scale": 1.0,
+          "pose_style": 0,
+          "batch_size": 2
+        }
+      },
+      "generation": {
+        "elapsed_s": 325.4,
+        "gpu": "Tesla T4",
+        "generated_at": "2026-12-11T06:36:17+00:00",
+        "notebook": "production/notebooks/avatar_production.ipynb",
+        "attempts": 1
+      },
+      "loop": {
+        "method": "crossfade",
+        "crossfade_ms": 500,
+        "loop_in_s": 0.0,
+        "loop_out_s": 6.0
+      },
+      "review": {
+        "consistency": "pass",
+        "reviewed_at": "2026-12-11",
+        "frames_checked": 3,
+        "notes": "抽帧核对：与源图同一人、口型与状态相符、无变形；idle 首尾帧近一致，循环接缝不可见。"
+      }
+    },
+    {
+      "clip_id": "speaking-02",
+      "state": "speaking",
+      "file": "assets/avatar/states/speaking/speaking-02.mp4",
+      "variant": "适中",
+      "status": "accepted",
+      "duration_s": 6.36,
+      "width": 512,
+      "height": 512,
+      "fps": 25,
+      "source_image": "main",
+      "driving_audio": {
+        "file": "production/driving-audio/speaking-02.wav",
+        "kind": "speech",
+        "script": "出差住宿报销按城市等级执行，具体标准以差旅与报销制度为准。",
+        "producer": "tts:edge-tts",
+        "duration_s": 6.84
+      },
+      "generator": {
+        "tool": "SadTalker",
+        "version": "repo@cd4c046 + v0.0.2-rc 权重",
+        "commit": "cd4c0465ae0b54a6f85af57f5c65fec9fe23e7f8",
+        "model_tier": "512",
+        "enhancer": "gfpgan",
+        "params": {
+          "preprocess": "crop",
+          "still": true,
+          "expression_scale": 1.2,
+          "pose_style": 0,
+          "batch_size": 2
+        }
+      },
+      "generation": {
+        "elapsed_s": 349.8,
+        "gpu": "Tesla T4",
+        "generated_at": "2026-12-11T06:42:39+00:00",
+        "notebook": "production/notebooks/avatar_production.ipynb",
+        "attempts": 1
+      },
+      "loop": {
+        "method": "crossfade",
+        "crossfade_ms": 500,
+        "loop_in_s": 0.0,
+        "loop_out_s": 6.36
+      },
+      "review": {
+        "consistency": "pass",
+        "reviewed_at": "2026-12-11",
+        "frames_checked": 1,
+        "notes": "抽帧核对：与源图同一人、口型与状态相符、无变形；idle 首尾帧近一致，循环接缝不可见。"
+      }
+    },
+    {
+      "clip_id": "speaking-03",
+      "state": "speaking",
+      "file": "assets/avatar/states/speaking/speaking-03.mp4",
+      "variant": "略生动",
+      "status": "accepted",
+      "duration_s": 6.84,
+      "width": 512,
+      "height": 512,
+      "fps": 25,
+      "source_image": "main",
+      "driving_audio": {
+        "file": "production/driving-audio/speaking-03.wav",
+        "kind": "speech",
+        "script": "忘记密码或账号被锁定，请联系技术中心运维部，也可以通过服务台提交申请。",
+        "producer": "tts:edge-tts",
+        "duration_s": 7.32
+      },
+      "generator": {
+        "tool": "SadTalker",
+        "version": "repo@cd4c046 + v0.0.2-rc 权重",
+        "commit": "cd4c0465ae0b54a6f85af57f5c65fec9fe23e7f8",
+        "model_tier": "512",
+        "enhancer": "gfpgan",
+        "params": {
+          "preprocess": "crop",
+          "still": true,
+          "expression_scale": 1.4,
+          "pose_style": 0,
+          "batch_size": 2
+        }
+      },
+      "generation": {
+        "elapsed_s": 366.0,
+        "gpu": "Tesla T4",
+        "generated_at": "2026-12-11T06:49:42+00:00",
+        "notebook": "production/notebooks/avatar_production.ipynb",
+        "attempts": 1
+      },
+      "loop": {
+        "method": "crossfade",
+        "crossfade_ms": 500,
+        "loop_in_s": 0.0,
+        "loop_out_s": 6.84
+      },
+      "review": {
+        "consistency": "pass",
+        "reviewed_at": "2026-12-11",
+        "frames_checked": 1,
+        "notes": "抽帧核对：与源图同一人、口型与状态相符、无变形；idle 首尾帧近一致，循环接缝不可见。"
+      }
+    },
+    {
+      "clip_id": "fallback-01",
+      "state": "fallback",
+      "file": "assets/avatar/states/fallback/fallback-01.mp4",
+      "variant": "致歉微表情",
+      "status": "accepted",
+      "duration_s": 5.12,
+      "width": 512,
+      "height": 512,
+      "fps": 25,
+      "source_image": "main",
+      "driving_audio": {
+        "file": "production/driving-audio/fallback-apology.wav",
+        "kind": "apology",
+        "script": "抱歉，这个问题我暂时没查到，您可以换个问法再试一次。",
+        "producer": "tts:edge-tts",
+        "duration_s": 5.616
+      },
+      "generator": {
+        "tool": "SadTalker",
+        "version": "repo@cd4c046 + v0.0.2-rc 权重",
+        "commit": "cd4c0465ae0b54a6f85af57f5c65fec9fe23e7f8",
+        "model_tier": "256",
+        "enhancer": "none",
+        "params": {
+          "preprocess": "crop",
+          "still": true,
+          "expression_scale": 1.0,
+          "pose_style": 0,
+          "batch_size": 2
+        }
+      },
+      "generation": {
+        "elapsed_s": 65.8,
+        "gpu": "Tesla T4",
+        "generated_at": "2026-12-11T06:51:12+00:00",
+        "notebook": "production/notebooks/avatar_production.ipynb",
+        "attempts": 1
+      },
+      "loop": {
+        "method": "crossfade",
+        "crossfade_ms": 500,
+        "loop_in_s": 0.0,
+        "loop_out_s": 5.12
+      },
+      "review": {
+        "consistency": "pass",
+        "reviewed_at": "2026-12-11",
+        "frames_checked": 1,
+        "notes": "抽帧核对：与源图同一人、口型与状态相符、无变形；idle 首尾帧近一致，循环接缝不可见。"
+      }
+    }
+  ]
+}

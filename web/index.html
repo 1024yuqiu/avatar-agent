@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b1736">
+  <title>屿杉科技 AI 数字人语音问答 · 演示台</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+  <div class="disclaimer" role="note">数据均为虚构，仅做演示用途</div>
+
+  <aside class="side" aria-label="导航">
+    <a class="brand" href="#top">
+      <span class="logo" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v3"/></svg></span>
+      <span class="brand-text"><b>屿杉数字人</b><small>AI 语音问答 · 演示台</small></span>
+    </a>
+    <nav id="nav" aria-label="页面分区">
+      <span class="nav-label">工作台</span>
+      <a href="#qa" class="on" data-sec="qa"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg><span>对话演示</span></a>
+      <a href="#score" data-sec="score"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span>成绩单</span></a>
+      <a href="#status" data-sec="status"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h10M4 18h13"/></svg><span>状态与日志</span></a>
+    </nav>
+    <div class="side-note">
+      <b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8.2-8 9-4.6-.8-8-4.5-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg>运行时零 GPU</b>
+      识别在 CPU 上跑，形象层只播预生成的状态视频。屿杉科技为虚构公司，文档与示例库全部虚构。
+    </div>
+  </aside>
+
+  <div class="page" id="top">
+    <header class="topbar">
+      <div class="crumb"><span>演示台</span><span class="sep">/</span><span>语音问答</span></div>
+      <h1>屿杉科技 AI 数字人语音问答</h1>
+      <p class="sub">开口提问，数字人用语音回答公司文档和示例库里的问题。识别、检索、生成、播报全链路实跑，状态视频随对话切换。</p>
+      <div class="badges">
+        <span class="badge" id="engine-badge">语音链：加载中…</span>
+        <span class="badge muted">形象层：预生成状态视频，运行时 GPU 占用 0 · 口型不逐字对齐（设计取舍）</span>
+      </div>
+    </header>
+
+    <main class="layout">
+      <div class="stage-col">
+      <section class="panel stage-panel" aria-label="形象区">
+        <h2><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg>形象区</h2>
+        <div class="stage-wrap">
+          <div class="stage" id="stage" data-state="idle">
+            <video id="avatar-video" class="avatar-media" muted loop playsinline hidden></video>
+            <img id="avatar-img" class="avatar-media" alt="数字人形象（降级静态图）" hidden>
+            <div class="state-tag" id="state-tag" aria-live="polite">待机</div>
+          </div>
+        </div>
+        <p class="hint media-note" id="media-note">加载中…</p>
+        <div class="sub-label">手动切换演示状态</div>
+        <div class="state-buttons" id="state-buttons" role="group" aria-label="手动切换演示状态"></div>
+      </section>
+      </div>
+
+      <section class="panel qa-panel" id="qa" aria-label="问答区">
+        <h2><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg>问答区</h2>
+        <div class="voice-row" role="group" aria-label="语音提问">
+          <button type="button" id="mic-btn" class="primary" aria-pressed="false"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>开麦提问</button>
+          <label class="file-btn"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M5 20h14"/></svg>上传录音<input type="file" id="audio-file" accept="audio/*" hidden></label>
+          <div class="preset-group">
+            <select id="preset-select" aria-label="预置语音问题"><option value="">预置语音问题…</option></select>
+            <button type="button" id="preset-btn">播放预置</button>
+          </div>
+          <button type="button" id="interrupt-btn" class="stop" title="快捷键 Esc"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>打断（Esc）</button>
+        </div>
+        <p class="hint" id="mic-note">开麦后直接说话：停顿约 0.7 秒自动判停送识别；数字人说话时麦克风闭麦，点「打断」可插话。</p>
+        <div class="examples-block">
+          <span class="examples-label">文档问答示例</span>
+          <div class="examples" id="examples" role="group" aria-label="示例问题">
+            <button type="button" class="chip" data-q="年假怎么申请？">年假怎么申请？</button>
+            <button type="button" class="chip" data-q="出差住宿报销标准是多少？">出差住宿报销标准是多少？</button>
+            <button type="button" class="chip" data-q="如何申请 VPN 账号？">如何申请 VPN 账号？</button>
+          </div>
+        </div>
+        <div class="examples-block">
+          <div class="examples" id="db-examples" role="group" aria-label="示例库查询问题">
+            <span class="examples-label">示例库查询（虚构数据）：</span>
+            <button type="button" class="chip db" data-q="唐棠的年假还剩几天？">唐棠的年假还剩几天？</button>
+            <button type="button" class="chip db" data-q="顾行之的报销单到哪一步了？">顾行之的报销单到哪一步了？</button>
+            <button type="button" class="chip db" data-q="技术中心运维部有多少人？">技术中心运维部有多少人？</button>
+            <button type="button" class="chip db" data-q="能坐10人以上的会议室有哪些？">能坐10人以上的会议室有哪些？</button>
+            <button type="button" class="chip db deny" data-q="把唐棠的年假改成30天">把唐棠的年假改成30天（应拒）</button>
+          </div>
+        </div>
+        <form class="ask" id="ask-form" autocomplete="off">
+          <input type="text" id="ask-input" maxlength="200" placeholder="也可以打字提问，回车发送" aria-label="问题输入框">
+          <button type="submit" id="send-btn" class="primary">发送</button>
+        </form>
+        <p class="toast" id="toast" role="status" aria-live="polite"></p>
+        <div class="answer" aria-live="polite">
+          <div class="ans-block">
+            <h3>识别结果 <span class="tag-placeholder" id="asr-tag">—</span></h3>
+            <p id="asr-text" class="muted-text">语音提问后，这里显示 SenseVoice 的转写文本。</p>
+          </div>
+          <div class="ans-block subtitle-block">
+            <h3>字幕 <span class="tag-placeholder" id="answer-tag">待提问</span></h3>
+            <p id="answer-text" class="muted-text">提交问题后，这里逐句显示播报字幕。</p>
+          </div>
+          <div class="ans-block">
+            <h3>出处 <span class="tag-placeholder" id="source-tag">—</span></h3>
+            <div id="answer-source" class="muted-text">出处：—</div>
+          </div>
+          <p class="hint timing" id="timing-note"></p>
+        </div>
+      </section>
+
+      <section class="panel score-panel" id="score" aria-label="成绩单">
+        <h2><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>成绩单 <span class="tag-placeholder" id="score-tag">读取中</span></h2>
+        <ul class="score" id="score-list"></ul>
+        <p class="hint score-meta" id="score-meta"></p>
+        <p class="hint">形象层：预生成状态视频，运行时 GPU 占用 0。数据均为虚构，仅做演示用途。</p>
+      </section>
+
+      <section class="panel status-panel" id="status" aria-label="状态与日志区">
+        <h2><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h10M4 18h13"/></svg>状态与日志</h2>
+        <p class="current">当前对话状态：<strong id="state-now" data-state="idle">待机（idle）</strong></p>
+        <ol class="log" id="log" aria-label="演示日志"></ol>
+      </section>
+    </main>
+
+    <footer class="footer">数据均为虚构，仅做演示用途。屿杉科技为虚构公司；文档、示例库与评测题全部虚构。形象层播放预生成状态视频，口型不与语音逐字同步。</footer>
+  </div>
+
+  <script type="module" src="/js/app.js"></script>
+</body>
+</html>

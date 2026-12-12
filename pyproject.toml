@@ -1,0 +1,32 @@
+[project]
+name = "avatar-agent"
+version = "0.1.0"
+description = "AI 数字人语音问答演示作品：预生成状态视频 + 语音问答，运行时零 GPU（全部数据合成）"
+readme = "README.md"
+requires-python = ">=3.11"
+# 一期运行期零第三方依赖：HTTP、JSON、WAV、配置全部用标准库。
+# 第二期接 SenseVoice（FunASR）与云端 TTS 时再按需加，并在 docs/architecture.md 登记理由。
+dependencies = []
+
+[project.optional-dependencies]
+# 数据库语音问答（DB_ENGINE=mysql/postgresql 时才需要）：两个纯 Python 驱动，按需导入
+db = ["PyMySQL>=1.1", "pg8000>=1.31"]
+# 语音链真实现（ASR_ENGINE=sensevoice、TTS_PROVIDER=edge、文档问答向量路时才需要）：全部 CPU，无 GPU 依赖。
+# 本机实测版本见 README「语音链路」一节。
+voice = ["funasr>=1.2", "torch>=2.5", "torchaudio>=2.5", "transformers>=4.40", "modelscope>=1.20", "edge-tts~=7.4",
+         "aiohttp>=3.9", "numpy>=1.26", "soundfile>=0.12", "scipy>=1.11", "pypinyin>=0.50"]
+# 小内存部署机的语音链（ASR_BACKEND=onnx）：SenseVoice 走官方 int8 量化 ONNX，不装 torch / funasr。
+# 检索向量路（bge）仍要 torch + transformers，不装时把 KB_EMBED_MODEL_DIR 指向不存在的目录、只走关键词路，
+# 见 README「ONNX 后端部署」。modelscope 只给 scripts/voice/fetch_models.py 下载模型用。
+voice-onnx = ["onnxruntime>=1.20", "kaldi-native-fbank>=1.20", "sentencepiece>=0.2", "numpy>=1.26", "pyyaml>=6",
+              "modelscope>=1.20", "edge-tts~=7.4", "aiohttp>=3.9", "pypinyin>=0.50"]
+
+[project.scripts]
+avatar-agent = "avatar_agent.__main__:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["avatar_agent"]

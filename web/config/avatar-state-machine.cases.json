@@ -1,0 +1,228 @@
+{
+  "schema": "avatar-state-machine-cases",
+  "version": "1.0.0",
+  "config_version": "1.0.0",
+  "description": "状态机时序场景用例。时间单位毫秒，时钟从 0 起，初始为待机。每步要么投递事件（event），要么只推进时钟做检查（无 event）。expect 可核对 outcome / state / effective_at_ms / superseded / transition_id / effects；expect_path 核对整条状态路径；expect_last_effects 核对最后一次切换带的清理动作。播放器约定：每句音频真正开始出声时发 audio_resume（含首句）。后端参考实现与第三期前端状态机都必须全部跑通；改了 avatar-state-machine.json 的数值，这里的时间点要同步改。",
+  "cases": [
+    {
+      "name": "常规一问：待机→聆听→思考→说话→待机",
+      "covers": ["H1", "H2", "H3", "H4"],
+      "steps": [
+        {"at": 1000, "event": "user_speech_start", "expect": {"outcome": "applied", "state": "listening"}},
+        {"at": 3200, "event": "vad_end", "expect": {"outcome": "applied", "state": "thinking"}},
+        {"at": 3300, "event": "asr_done", "expect": {"outcome": "handled", "state": "thinking"}},
+        {"at": 5000, "event": "tts_first_chunk", "expect": {"outcome": "applied", "state": "speaking", "effective_at_ms": 5000}},
+        {"at": 5000, "event": "audio_resume", "expect": {"outcome": "handled", "state": "speaking"}},
+        {"at": 6000, "event": "audio_idle", "expect": {"outcome": "handled", "state": "speaking"}},
+        {"at": 6400, "event": "audio_resume", "expect": {"outcome": "handled", "state": "speaking"}},
+        {"at": 9000, "event": "playback_end", "expect": {"outcome": "applied", "state": "idle"}}
+      ],
+      "expect_path": ["idle", "listening", "thinking", "speaking", "idle"]
+    },
+    {
+      "name": "首包来得太快：思考至少驻留 600ms，起播时刻顺延到驻留期满",
+      "covers": ["H3", "dwell"],
+      "steps": [
+        {"at": 1000, "event": "user_speech_start", "expect": {"state": "listening"}},
+        {"at": 2000, "event": "vad_end", "expect": {"state": "thinking"}},
+        {"at": 2200, "event": "tts_first_chunk", "expect": {"outcome": "deferred", "state": "thinking", "effective_at_ms": 2600}},
+        {"at": 2599, "expect": {"state": "thinking"}},
+        {"at": 2600, "expect": {"state": "speaking"}}
+      ]
+    },
+    {
+      "name": "拒答→兜底：话术播得再短，兜底脸也至少停 600ms 才回待机",
+      "covers": ["H5a", "H5b", "dwell"],
+      "steps": [
+        {"at": 1000, "event": "user_speech_start", "expect": {"state": "listening"}},
+        {"at": 2000, "event": "vad_end", "expect": {"state": "thinking"}},
+        {"at": 3000, "event": "refusal", "expect": {"outcome": "applied", "state": "fallback", "transition_id": "T07"}},
+        {"at": 3000, "event": "audio_resume", "expect": {"outcome": "handled", "state": "fallback"}},
+        {"at": 3300, "event": "playback_end", "expect": {"outcome": "deferred", "state": "fallback", "effective_at_ms": 3600}},
+        {"at": 3599, "expect": {"state": "fallback"}},
+        {"at": 3600, "expect": {"state": "idle"}}
+      ],
+      "expect_path": ["idle", "listening", "thinking", "fallback", "idle"]
+    },
+    {
+      "name": "说话中打断：立即回聆听，不受驻留约束；打断后 8 秒没人开口回待机",
+      "covers": ["H6a", "bypass", "timer"],
+      "steps": [
+        {"at": 1000, "event": "user_speech_start", "expect": {"state": "listening"}},
+        {"at": 2000, "event": "vad_end", "expect": {"state": "thinking"}},
+        {"at": 3000, "event": "tts_first_chunk", "expect": {"state": "speaking"}},
+        {"at": 3100, "event": "interrupt", "expect": {"outcome": "applied", "state": "listening", "effective_at_ms": 3100, "effects": ["stop_playback", "abort_requests", "mark_truncated"]}},
+        {"at": 11099, "expect": {"state": "listening"}},
+        {"at": 11100, "expect": {"state": "idle"}}
+      ]
+    },
+    {
+      "name": "打断后重新开口：撤掉无人开口定时器，按常规判停",
+      "covers": ["H6a", "timer"],
+      "steps": [
+        {"at": 1000, "event": "user_speech_start", "expect": {"state": "listening"}},
+        {"at": 2000, "event": "vad_end", "expect": {"state": "thinking"}},
+        {"at": 3000, "event": "tts_first_chunk", "expect": {"state": "speaking"}},
+        {"at": 3100, "event": "interrupt", "expect": {"state": "listening"}},
+        {"at": 4000, "event": "user_speech_start", "expect": {"outcome": "handled", "state": "listening"}},
+        {"at": 11100, "expect": {"state": "listening"}},
+        {"at": 12000, "event": "vad_end", "expect": {"outcome": "applied", "state": "thinking"}}
+      ]
+    },
+    {
+      "name": "思考中打断：清掉待生效的说话转移",
+      "covers": ["H6c", "bypass"],
+      "steps": [
+        {"at": 1000, "event": "user_speech_start", "expect": {"state": "listening"}},
+        {"at": 2000, "event": "vad_end", "expect": {"state": "thinking"}},
+        {"at": 2100, "event": "tts_first_chunk", "expect": {"outcome": "deferred", "effective_at_ms": 2600}},
+        {"at": 2200, "event": "interrupt", "expect": {"outcome": "applied", "state": "listening"}},
+        {"at": 2600, "expect": {"state": "listening"}}
+      ],
+      "expect_path": ["idle", "listening", "thinking", "listening"]
+    },
+    {
+      "name": "TTS 断流：说话中队列空了 2 秒还没新音频，强制回落待机",
+      "covers": ["forced_drop"],
+      "steps": [
+        {"at": 1000, "event": "user_speech_start", "expect": {"state": "listening"}},
+        {"at": 2000, "event": "vad_end", "expect": {"state": "thinking"}},
+        {"at": 3000, "event": "tts_first_chunk", "expect": {"state": "speaking"}},
+        {"at": 4000, "event": "audio_idle", "expect": {"outcome": "handled"}},
+        {"at": 5999, "expect": {"state": "speaking"}},
+        {"at": 6000, "expect": {"state": "idle"}}
+      ]
+    },
+    {
+      "name": "句间短停顿：音频续上就撤掉无声超时",
+      "covers": ["forced_drop"],
+      "steps": [
+        {"at": 1000, "event": "user_speech_start", "expect": {"state": "listening"}},
+        {"at": 2000, "event": "vad_end", "expect": {"state": "thinking"}},
+        {"at": 3000, "event": "tts_first_chunk", "expect": {"state": "speaking"}},
+        {"at": 4000, "event": "audio_idle", "expect": {"outcome": "handled"}},
+        {"at": 5500, "event": "audio_resume", "expect": {"outcome": "handled"}},
+        {"at": 6500, "expect": {"state": "speaking"}},
+        {"at": 8000, "event": "playback_end", "expect": {"outcome": "applied", "state": "idle"}}
+      ]
+    },
+    {
+      "name": "思考超时 15 秒走兜底；兜底音频一直没出声，2 秒后强制回落",
+      "covers": ["timer", "forced_drop"],
+      "steps": [
+        {"at": 1000, "event": "user_speech_start", "expect": {"state": "listening"}},
+        {"at": 2000, "event": "vad_end", "expect": {"state": "thinking"}},
+        {"at": 16999, "expect": {"state": "thinking"}},
+        {"at": 17000, "expect": {"state": "fallback"}},
+        {"at": 18999, "expect": {"state": "fallback"}},
+        {"at": 19000, "expect": {"state": "idle"}}
+      ],
+      "expect_path": ["idle", "listening", "thinking", "fallback", "idle"]
+    },
+    {
+      "name": "首包未到不切说话：越序事件与闭麦期间的开口一律忽略",
+      "covers": ["H3", "mic_gate"],
+      "steps": [
+        {"at": 1000, "event": "tts_first_chunk", "expect": {"outcome": "ignored", "state": "idle"}},
+        {"at": 1000, "event": "playback_end", "expect": {"outcome": "ignored", "state": "idle"}},
+        {"at": 1100, "event": "user_speech_start", "expect": {"outcome": "applied", "state": "listening"}},
+        {"at": 1200, "event": "tts_first_chunk", "expect": {"outcome": "ignored", "state": "listening"}},
+        {"at": 2000, "event": "vad_end", "expect": {"state": "thinking"}},
+        {"at": 2700, "event": "user_speech_start", "expect": {"outcome": "ignored", "state": "thinking"}}
+      ]
+    },
+    {
+      "name": "噪声误触发：有效语音过短判为噪声，回待机",
+      "covers": ["debounce"],
+      "steps": [
+        {"at": 1000, "event": "user_speech_start", "expect": {"state": "listening"}},
+        {"at": 1800, "event": "speech_discarded", "expect": {"outcome": "applied", "state": "idle"}}
+      ]
+    },
+    {
+      "name": "聆听驻留：判停来得早于 500ms，思考脸顺延出现",
+      "covers": ["dwell"],
+      "steps": [
+        {"at": 1000, "event": "user_speech_start", "expect": {"state": "listening"}},
+        {"at": 1300, "event": "vad_end", "expect": {"outcome": "deferred", "effective_at_ms": 1500}},
+        {"at": 1500, "expect": {"state": "thinking"}}
+      ]
+    },
+    {
+      "name": "说太久：聆听 30 秒封顶，强制判停进思考",
+      "covers": ["timer"],
+      "steps": [
+        {"at": 1000, "event": "user_speech_start", "expect": {"state": "listening"}},
+        {"at": 30999, "expect": {"state": "listening"}},
+        {"at": 31000, "expect": {"state": "thinking"}}
+      ]
+    },
+    {
+      "name": "一键重置：说话中立即回待机",
+      "covers": ["reset", "bypass"],
+      "steps": [
+        {"at": 1000, "event": "user_speech_start", "expect": {"state": "listening"}},
+        {"at": 2000, "event": "vad_end", "expect": {"state": "thinking"}},
+        {"at": 3000, "event": "tts_first_chunk", "expect": {"state": "speaking"}},
+        {"at": 3050, "event": "session_reset", "expect": {"outcome": "applied", "state": "idle", "effective_at_ms": 3050}}
+      ]
+    },
+    {
+      "name": "控制台强制切换：直接进思考，之后照常受思考超时约束",
+      "covers": ["force"],
+      "steps": [
+        {"at": 1000, "event": "force_state", "target": "thinking", "expect": {"outcome": "applied", "state": "thinking"}},
+        {"at": 16000, "expect": {"state": "fallback"}}
+      ]
+    },
+    {
+      "name": "挂起覆盖：驻留期内后到的合法事件覆盖先到的",
+      "covers": ["dwell"],
+      "steps": [
+        {"at": 1000, "event": "user_speech_start", "expect": {"state": "listening"}},
+        {"at": 2000, "event": "vad_end", "expect": {"state": "thinking"}},
+        {"at": 2100, "event": "tts_first_chunk", "expect": {"outcome": "deferred"}},
+        {"at": 2200, "event": "refusal", "expect": {"outcome": "deferred", "superseded": "tts_first_chunk", "effective_at_ms": 2600}},
+        {"at": 2600, "expect": {"state": "fallback"}}
+      ]
+    },
+    {
+      "name": "首句起播后一直没真正出声：说话进入即起算无声超时，2 秒强制回落",
+      "covers": ["forced_drop"],
+      "steps": [
+        {"at": 1000, "event": "user_speech_start", "expect": {"state": "listening"}},
+        {"at": 2000, "event": "vad_end", "expect": {"state": "thinking"}},
+        {"at": 3000, "event": "tts_first_chunk", "expect": {"state": "speaking"}},
+        {"at": 4999, "expect": {"state": "speaking"}},
+        {"at": 5000, "expect": {"state": "idle"}}
+      ],
+      "expect_path": ["idle", "listening", "thinking", "speaking", "idle"]
+    },
+    {
+      "name": "同一毫秒：播报结束恰好撞上无声超时，按播报结束处理",
+      "covers": ["ordering"],
+      "steps": [
+        {"at": 1000, "event": "user_speech_start", "expect": {"state": "listening"}},
+        {"at": 2000, "event": "vad_end", "expect": {"state": "thinking"}},
+        {"at": 3000, "event": "tts_first_chunk", "expect": {"state": "speaking"}},
+        {"at": 3000, "event": "audio_resume", "expect": {"outcome": "handled"}},
+        {"at": 4000, "event": "audio_idle", "expect": {"outcome": "handled"}},
+        {"at": 6000, "event": "playback_end", "expect": {"outcome": "applied", "state": "idle", "transition_id": "T12", "effects": []}}
+      ]
+    },
+    {
+      "name": "TTS 断流强制回落：带停播、中止请求、标注截断三个清理动作",
+      "covers": ["forced_drop", "effects"],
+      "steps": [
+        {"at": 1000, "event": "user_speech_start", "expect": {"state": "listening"}},
+        {"at": 2000, "event": "vad_end", "expect": {"state": "thinking"}},
+        {"at": 3000, "event": "tts_first_chunk", "expect": {"state": "speaking", "effects": []}},
+        {"at": 3000, "event": "audio_resume", "expect": {"outcome": "handled"}},
+        {"at": 4000, "event": "audio_idle", "expect": {"outcome": "handled"}},
+        {"at": 6000, "expect": {"state": "idle"}},
+        {"at": 6100, "event": "audio_resume", "expect": {"outcome": "ignored", "state": "idle"}}
+      ],
+      "expect_last_effects": ["stop_playback", "abort_requests", "mark_truncated"]
+    }
+  ]
+}

@@ -1,0 +1,216 @@
+{
+  "modes": [
+    "audio",
+    "text"
+  ],
+  "audio": {
+    "n": 65,
+    "n_answerable": 50,
+    "n_out_of_scope": 15,
+    "correct": 63,
+    "accuracy": 0.9692,
+    "answerable_accuracy": 0.96,
+    "fallback_accuracy": 1.0,
+    "false_refusals": 2,
+    "errors": 0,
+    "asr_empty": 0,
+    "llm_usage_missing": 0
+  },
+  "text": {
+    "n": 65,
+    "n_answerable": 50,
+    "n_out_of_scope": 15,
+    "correct": 65,
+    "accuracy": 1.0,
+    "answerable_accuracy": 1.0,
+    "fallback_accuracy": 1.0,
+    "false_refusals": 0,
+    "errors": 0,
+    "asr_empty": 0,
+    "llm_usage_missing": 0
+  },
+  "voice_loss": 0.0308,
+  "flips": {
+    "text_right_audio_wrong": [
+      "a31",
+      "a40"
+    ],
+    "text_wrong_audio_right": []
+  },
+  "asr": {
+    "n": 65,
+    "cer_mean": 0.0138,
+    "cer_corpus": 0.0144,
+    "edits": 13,
+    "ref_chars": 904,
+    "exact_after_norm": 55,
+    "latency_ms_mean": 429.1,
+    "latency_ms_p95": 546.8,
+    "audio_ms_mean": 4049.2
+  },
+  "latency": {
+    "first_response": {
+      "n": 65,
+      "mean": 1266.3,
+      "p95": 1758
+    },
+    "first_response_answered": {
+      "n": 48,
+      "mean": 1400.0,
+      "p95": 1783
+    },
+    "first_response_fallback": {
+      "n": 17,
+      "mean": 888.8,
+      "p95": 1434
+    },
+    "asr_ms": {
+      "n": 65,
+      "mean": 429.1,
+      "p95": 546.8
+    },
+    "retrieval_ms": {
+      "n": 48,
+      "mean": 30.8,
+      "p95": 41.3
+    },
+    "llm_first_token_ms": {
+      "n": 48,
+      "mean": 347.1,
+      "p95": 562.0
+    },
+    "first_sentence_ms": {
+      "n": 48,
+      "mean": 472.3,
+      "p95": 668.1
+    },
+    "tts_first_chunk_ms": {
+      "n": 48,
+      "mean": 384.6,
+      "p95": 618.3
+    },
+    "first_chunk_at_ms": {
+      "n": 48,
+      "mean": 1299.8,
+      "p95": 1646.5
+    },
+    "first_playable_at_ms": {
+      "n": 48,
+      "mean": 1400.5,
+      "p95": 1783.1
+    },
+    "first_sentence_audio_ready_ms": {
+      "n": 48,
+      "mean": 1507.4,
+      "p95": 1915.2
+    },
+    "total_ms_e2e": {
+      "n": 65,
+      "mean": 9719.5,
+      "p95": 13083
+    },
+    "vad_end_silence_ms": 700,
+    "dwell_deferred": 5,
+    "audio_gap_items": 0,
+    "forced_fallback_items": 0
+  },
+  "cost": {
+    "n": 65,
+    "per_question_yuan": 0.00026,
+    "per_question_yuan_cold_peak": 0.001541,
+    "per_question_yuan_peak": 0.000519,
+    "llm_per_question_yuan": 0.00026,
+    "tts_per_question_yuan": 0.0,
+    "asr_per_question_yuan": 0.0,
+    "gpu_render_yuan": 0.0,
+    "total_yuan": 0.016869,
+    "prompt_tokens_mean": 707.8,
+    "completion_tokens_mean": 15.7,
+    "cache_hit_tokens_mean": 521.6,
+    "tts_chars_mean": 38.2,
+    "llm_calls": 60
+  },
+  "cost_text_mode_total_yuan": 0.016085,
+  "run_id": "eval-20261211-233845-c18d",
+  "started_at": "2026-12-11T23:38:45+00:00",
+  "started_at_ny": "2026-12-11T18:38:45-05:00",
+  "elapsed_s": 142.7,
+  "question_set": "default",
+  "question_file": "data/eval/questions.json",
+  "hardware": {
+    "os": "Windows 10 (10.0.19045)",
+    "python": "3.14.10",
+    "machine": "AMD64",
+    "torch": "未导入",
+    "cpu": "12th Gen Intel(R) Core(TM) i7-1260P",
+    "cores": 12,
+    "threads": 16,
+    "ram_gb": 15.7,
+    "display_adapters": "Intel(R) Iris(R) Xe Graphics"
+  },
+  "engines": {
+    "asr": {
+      "engine": "sensevoice",
+      "backend": "onnx",
+      "device": "cpu",
+      "threads": 2,
+      "model_dir": "var/models/SenseVoiceSmall-onnx",
+      "load_ms": 2327.3,
+      "warmup_ms": 148.8
+    },
+    "llm": {
+      "provider": "openai_compatible",
+      "base_url": "https://api.deepseek.com",
+      "model": "deepseek-flash",
+      "extra_body": "{\"thinking\": {\"type\": \"disabled\"}}",
+      "price_yuan_per_1k": {
+        "input_cache_miss": 0.002,
+        "input_cache_hit": 4e-05,
+        "output": 0.008
+      },
+      "offpeak_factor": 0.5,
+      "peak_hours": "+08:00|1-5|09-12,14-18"
+    },
+    "tts": {
+      "provider": "edge",
+      "voice": "zh-CN-XiaoxiaoNeural",
+      "price_yuan_per_1k_chars": 0.0
+    },
+    "kb": {
+      "top_k": 5,
+      "min_score": 0.4,
+      "retriever": "hybrid",
+      "chunks": 110,
+      "embed_backend": "http",
+      "embed_model": "bge-small-zh-v1.5"
+    }
+  },
+  "rerun_cmd": "`scripts/eval_run.py --out-dir results-deploy/onnx-http`（按本次部署配置的环境变量重跑，只覆盖这个目录，不动 results/ 现行成绩单）",
+  "headline": {
+    "e2e_accuracy": {
+      "label": "端到端语音答对率",
+      "value": "96.9%（63/65）"
+    },
+    "asr_cer": {
+      "label": "ASR 字错率（CER）",
+      "value": "1.4%（逐题均值，65 条）"
+    },
+    "voice_loss": {
+      "label": "语音损失（文本答对率 − 语音答对率）",
+      "value": "3.1 个百分点（文本 100.0% vs 语音 96.9%）"
+    },
+    "first_response": {
+      "label": "首响总延迟（提问结束→首句开播，作答题）",
+      "value": "均值 1.40 s · P95 1.78 s（48 题）"
+    },
+    "cost_per_question": {
+      "label": "平均每问成本",
+      "value": "¥0.00026（LLM ¥0.00026 + TTS ¥0.00000 + ASR 本地 ¥0；无 GPU 渲染；不计缓存、全按高峰价的上限 ¥0.00154）"
+    },
+    "fallback_accuracy": {
+      "label": "兜底正确率（文档外题，语音链）",
+      "value": "100.0%（15/15）"
+    }
+  },
+  "fictional_notice": "数据均为虚构，仅做演示用途"
+}

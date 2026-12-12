@@ -1,0 +1,185 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "avatar-agent/assets/avatar/manifest.schema.json",
+  "title": "数字人状态视频素材清单",
+  "description": "素材库唯一清单：每段状态视频一条登记。路径一律相对仓库根、用正斜杠。条件约束（已生成必须回填实测值等）由 avatar_agent/manifest.py 补充校验。",
+  "type": "object",
+  "required": ["schema_version", "avatar", "render_spec", "source_images", "states", "clips"],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {"const": "1.0.0"},
+    "$comment": {"type": "string"},
+    "avatar": {
+      "type": "object",
+      "required": ["avatar_id", "display_name", "origin", "real_person_photo_used", "license_note", "notes"],
+      "additionalProperties": false,
+      "properties": {
+        "avatar_id": {"type": "string", "pattern": "^[a-z0-9-]+$"},
+        "display_name": {"type": "string", "minLength": 1},
+        "origin": {"enum": ["ai_generated", "licensed"], "description": "形象来源：AI 自生成或明确授权，禁止真人照片"},
+        "real_person_photo_used": {"const": false, "description": "红线：不许使用任何真人照片"},
+        "license_note": {"$ref": "#/$defs/nullableText"},
+        "notes": {"type": "string"}
+      }
+    },
+    "render_spec": {
+      "type": "object",
+      "required": ["width", "height", "fps", "container", "video_codec", "clip_seconds_min", "clip_seconds_max"],
+      "additionalProperties": false,
+      "properties": {
+        "width": {"type": "integer", "minimum": 128},
+        "height": {"type": "integer", "minimum": 128},
+        "fps": {"type": "integer", "minimum": 10, "maximum": 60},
+        "container": {"const": "mp4"},
+        "video_codec": {"type": "string", "minLength": 1},
+        "clip_seconds_min": {"type": "number", "minimum": 4, "maximum": 8},
+        "clip_seconds_max": {"type": "number", "minimum": 4, "maximum": 8}
+      }
+    },
+    "source_images": {
+      "type": "array",
+      "minItems": 1,
+      "items": {"$ref": "#/$defs/sourceImage"}
+    },
+    "states": {
+      "type": "object",
+      "required": ["idle", "listening", "thinking", "speaking", "fallback"],
+      "additionalProperties": false,
+      "properties": {
+        "idle": {"$ref": "#/$defs/stateEntry"},
+        "listening": {"$ref": "#/$defs/stateEntry"},
+        "thinking": {"$ref": "#/$defs/stateEntry"},
+        "speaking": {"$ref": "#/$defs/stateEntry"},
+        "fallback": {"$ref": "#/$defs/stateEntry"}
+      }
+    },
+    "clips": {
+      "type": "array",
+      "minItems": 5,
+      "items": {"$ref": "#/$defs/clip"}
+    }
+  },
+  "$defs": {
+    "stateName": {"enum": ["idle", "listening", "thinking", "speaking", "fallback"]},
+    "nullableText": {"type": ["string", "null"]},
+    "nullableSeconds": {"type": ["number", "null"], "minimum": 0},
+    "productionPath": {"type": "string", "pattern": "^(?!.*\\.\\.)production/[A-Za-z0-9._/-]+$"},
+    "stateEntry": {
+      "type": "object",
+      "required": ["degrade_image", "clips"],
+      "additionalProperties": false,
+      "properties": {
+        "degrade_image": {
+          "type": "string",
+          "pattern": "^assets/avatar/states/(idle|listening|thinking|speaking|fallback)/degrade\\.png$",
+          "description": "单段视频加载失败时的静态降级图（呼吸缩放动画），取自该状态视频的首帧"
+        },
+        "clips": {"type": "array", "minItems": 1, "items": {"type": "string"}}
+      }
+    },
+    "sourceImage": {
+      "type": "object",
+      "required": ["image_id", "role", "file", "origin", "derived_from", "generator", "license_note", "status"],
+      "additionalProperties": false,
+      "properties": {
+        "image_id": {"type": "string", "pattern": "^[a-z0-9-]+$"},
+        "role": {"type": "string", "minLength": 1},
+        "file": {"$ref": "#/$defs/productionPath"},
+        "origin": {"enum": ["ai_generated", "licensed", "derived"], "description": "derived=由主图派生的表情变体"},
+        "derived_from": {"type": ["string", "null"]},
+        "generator": {
+          "type": "object",
+          "required": ["tool", "version", "prompt_file"],
+          "additionalProperties": false,
+          "properties": {
+            "tool": {"$ref": "#/$defs/nullableText"},
+            "version": {"$ref": "#/$defs/nullableText"},
+            "prompt_file": {"$ref": "#/$defs/nullableText"}
+          }
+        },
+        "license_note": {"$ref": "#/$defs/nullableText"},
+        "status": {"enum": ["planned", "ready"]}
+      }
+    },
+    "clip": {
+      "type": "object",
+      "required": ["clip_id", "state", "file", "variant", "status", "duration_s", "width", "height", "fps",
+                   "source_image", "driving_audio", "generator", "generation", "loop", "review"],
+      "additionalProperties": false,
+      "properties": {
+        "clip_id": {"type": "string", "pattern": "^(idle|listening|thinking|speaking|fallback)-[0-9]{2}$"},
+        "state": {"$ref": "#/$defs/stateName"},
+        "file": {"type": "string", "pattern": "^assets/avatar/states/(idle|listening|thinking|speaking|fallback)/[a-z0-9-]+\\.mp4$"},
+        "variant": {"type": "string", "description": "本段特点，如说话段的平静/适中/略生动"},
+        "status": {"enum": ["planned", "generated", "accepted", "rejected"],
+                   "description": "planned=待生成；generated=已生成待验收；accepted=抽帧一致性通过；rejected=漂移需重做"},
+        "duration_s": {"type": ["number", "null"], "minimum": 4, "maximum": 8, "description": "成片时长实测"},
+        "width": {"type": ["integer", "null"]},
+        "height": {"type": ["integer", "null"]},
+        "fps": {"type": ["integer", "null"]},
+        "source_image": {"type": "string", "description": "引用 source_images[].image_id"},
+        "driving_audio": {
+          "type": "object",
+          "required": ["file", "kind", "script", "producer", "duration_s"],
+          "additionalProperties": false,
+          "properties": {
+            "file": {"$ref": "#/$defs/productionPath"},
+            "kind": {"enum": ["speech", "near_silence", "apology"],
+                     "description": "speech=通用朗读句（与问答无关）；near_silence=近静音只留呼吸感；apology=一句短致歉"},
+            "script": {"$ref": "#/$defs/nullableText"},
+            "producer": {"$ref": "#/$defs/nullableText", "description": "如 tts:<引擎名> 或 self_recorded（只许施工方本人）"},
+            "duration_s": {"$ref": "#/$defs/nullableSeconds"}
+          }
+        },
+        "generator": {
+          "type": "object",
+          "required": ["tool", "version", "commit", "model_tier", "enhancer", "params"],
+          "additionalProperties": false,
+          "properties": {
+            "tool": {"enum": ["SadTalker", "MuseTalk"]},
+            "version": {"$ref": "#/$defs/nullableText"},
+            "commit": {"$ref": "#/$defs/nullableText"},
+            "model_tier": {"enum": ["256", "512"], "description": "SadTalker 模型档位（--size）"},
+            "enhancer": {"enum": ["none", "gfpgan"]},
+            "params": {"type": "object", "description": "其余生成参数原样登记（preprocess、still、expression_scale 等）"}
+          }
+        },
+        "generation": {
+          "type": "object",
+          "required": ["elapsed_s", "gpu", "generated_at", "notebook", "attempts"],
+          "additionalProperties": false,
+          "properties": {
+            "elapsed_s": {"$ref": "#/$defs/nullableSeconds", "description": "生成耗时实测（秒）"},
+            "gpu": {"$ref": "#/$defs/nullableText", "description": "Colab 分到的 GPU 型号"},
+            "generated_at": {"$ref": "#/$defs/nullableText", "description": "带时区偏移的 ISO 8601 时间"},
+            "notebook": {"$ref": "#/$defs/nullableText", "description": "生成所用笔记本（production/notebooks/ 下）"},
+            "attempts": {"type": "integer", "minimum": 0, "description": "生成次数（含重做）"}
+          }
+        },
+        "loop": {
+          "type": "object",
+          "required": ["method", "crossfade_ms", "loop_in_s", "loop_out_s"],
+          "additionalProperties": false,
+          "properties": {
+            "method": {"type": ["string", "null"], "enum": ["natural_loop_point", "crossfade", null],
+                       "description": "无缝循环方式：自然循环点 / 首尾交叉淡化，二选一"},
+            "crossfade_ms": {"type": ["integer", "null"], "minimum": 0},
+            "loop_in_s": {"$ref": "#/$defs/nullableSeconds"},
+            "loop_out_s": {"$ref": "#/$defs/nullableSeconds"}
+          }
+        },
+        "review": {
+          "type": "object",
+          "required": ["consistency", "reviewed_at", "frames_checked", "notes"],
+          "additionalProperties": false,
+          "properties": {
+            "consistency": {"enum": ["pending", "pass", "fail"], "description": "抽帧并排检查：同人、同服装背景、同机位"},
+            "reviewed_at": {"$ref": "#/$defs/nullableText"},
+            "frames_checked": {"type": ["integer", "null"], "minimum": 0},
+            "notes": {"$ref": "#/$defs/nullableText"}
+          }
+        }
+      }
+    }
+  }
+}
