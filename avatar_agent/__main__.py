@@ -127,7 +127,7 @@ def cmd_db_check(args: argparse.Namespace) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(prog="python -m avatar_agent", description="AI 数字人语音问答（作品 C）")
+    parser = argparse.ArgumentParser(prog="python -m avatar_agent", description="AI 数字人语音问答")
     parser.add_argument("--no-dotenv", action="store_true", help="不读仓库根目录的 .env")
     parser.add_argument("--env-file", help="改读指定的 env 文件（代替仓库根目录的 .env），如 var/db/mysql/app.env")
     sub = parser.add_subparsers(dest="cmd", required=True)

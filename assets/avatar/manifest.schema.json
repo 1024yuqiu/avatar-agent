@@ -127,7 +127,7 @@
             "kind": {"enum": ["speech", "near_silence", "apology"],
                      "description": "speech=通用朗读句（与问答无关）；near_silence=近静音只留呼吸感；apology=一句短致歉"},
             "script": {"$ref": "#/$defs/nullableText"},
-            "producer": {"$ref": "#/$defs/nullableText", "description": "如 tts:<引擎名> 或 self_recorded（只许施工方本人）"},
+            "producer": {"$ref": "#/$defs/nullableText", "description": "如 tts:<引擎名> 或 self_recorded（只许开发方本人）"},
             "duration_s": {"$ref": "#/$defs/nullableSeconds"}
           }
         },

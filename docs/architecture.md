@@ -1,6 +1,6 @@
 # 架构设计
 
-> 适用范围：avatar-agent「AI 数字人语音问答」。本文件由一期第 1 单建立，覆盖技术选型、分层、内部接口形态、**状态机时序设计（第 6 章，本单核心）**、素材清单格式与配置约定。开工依据仍是任务书 C；本文与任务书冲突时以任务书为准，并先改本文。
+> 适用范围：avatar-agent「AI 数字人语音问答」。本文件由骨架与状态机阶段第 1 单建立，覆盖技术选型、分层、内部接口形态、**状态机时序设计（第 6 章，本单核心）**、素材清单格式与配置约定。开工依据仍是任务书 C；本文与任务书冲突时以任务书为准，并先改本文。
 
 ## 1. 一句话架构
 
@@ -27,7 +27,7 @@
 
 | 层 | 选型 | 理由 | 放弃的备选 |
 |---|---|---|---|
-| 后端 | Python ≥ 3.11，**只用标准库**（`http.server.ThreadingHTTPServer`、`json`、`wave`、`dataclasses`） | 骨架零安装即可启动；第二期的 SenseVoice（FunASR）本身就是 Python 生态，同语言接入最省事；单机单用户演示用不上异步框架 | FastAPI + uvicorn：多 2 个以上依赖，换来的 ASGI 与 WebSocket 一期用不上；Flask：对流式没有额外帮助 |
+| 后端 | Python ≥ 3.11，**只用标准库**（`http.server.ThreadingHTTPServer`、`json`、`wave`、`dataclasses`） | 骨架零安装即可启动；语音链路接入阶段的 SenseVoice（FunASR）本身就是 Python 生态，同语言接入最省事；单机单用户演示用不上异步框架 | FastAPI + uvicorn：多 2 个以上依赖，换来的 ASGI 与 WebSocket 在骨架与状态机阶段用不上；Flask：对流式没有额外帮助 |
 | 前端 | 原生 HTML + CSS + ES 模块，无构建链 | 只有一个页面；`<video>` + CSS 透明度做淡入淡出、Web Audio 播放分片音频都是浏览器原生能力；少一条 npm 构建链就少一类环境问题 | React/Vite：引入构建与依赖树，对单页无收益 |
 | 传输 | HTTP/1.1；一次性接口回 JSON 信封，流式接口回 **NDJSON 分块流** | `fetch` + `ReadableStream` 能直接逐行读 POST 的响应；轻量打断就是 `AbortController.abort()` 断开连接，服务端据此停止生成 | SSE：`EventSource` 只支持 GET，带不了请求体；WebSocket：双工打断（可选项）才需要，届时再引入 |
 | 配置格式 | JSON | 浏览器与 Python 都原生能读，前后端共读同一份状态机配置 | YAML：要装 PyYAML，浏览器还得再带解析库 |
@@ -83,7 +83,7 @@ avatar-agent/
 
 ## 4. 一问的生命周期与事件来源
 
-下表是第二、三期实现时的事件接线约定，状态机只认这些事件名（定义在 `web/config/avatar-state-machine.json` 的 `events`）。
+下表是语音链路接入、播放器实现两个阶段实现时的事件接线约定，状态机只认这些事件名（定义在 `web/config/avatar-state-machine.json` 的 `events`）。
 
 | 时刻 | 谁发现 | 状态机事件 | 来源 `source` |
 |---|---|---|---|
@@ -102,7 +102,7 @@ avatar-agent/
 
 **线上音频格式**：WAV 容器、PCM 16 位、单声道、16 kHz（SenseVoice 的输入口径）。浏览器端录音后在前端编码成该格式再上传，后端不做转码。
 
-**编排位置（建议，第二期定）**：前端编排，即浏览器依次调 `asr_transcribe` → `kb_answer`（流）→ 逐句 `tts_synthesize`（流）。理由：状态机与播放器都在前端，事件就地产生；打断就是断开 fetch。`eval_run` 在后端用同一组接口做无界面编排，并用影子状态机记录状态时间线。两条编排路径要防止行为分叉，第二期定稿时在这里补约束。
+**编排位置（建议，语音链路接入阶段定）**：前端编排，即浏览器依次调 `asr_transcribe` → `kb_answer`（流）→ 逐句 `tts_synthesize`（流）。理由：状态机与播放器都在前端，事件就地产生；打断就是断开 fetch。`eval_run` 在后端用同一组接口做无界面编排，并用影子状态机记录状态时间线。两条编排路径要防止行为分叉，语音链路接入阶段定稿时在这里补约束。
 
 ## 5. 内部接口
 
@@ -130,7 +130,7 @@ avatar-agent/
 
 ### 5.3 七个接口
 
-| 接口 | 形态 | 入参 | 出参 | 主要错误码 | 一期实现 |
+| 接口 | 形态 | 入参 | 出参 | 主要错误码 | 骨架与状态机阶段实现 |
 |---|---|---|---|---|---|
 | `asr_transcribe` | unary | `audio_b64` 或 `audio_path`（二选一；`audio_path` 只许 `data/eval/` 下）、`format`=wav（只收 PCM16 单声道 16 kHz）、`language` | `text`、`elapsed_ms`、`audio_ms`、`sample_rate`、`engine`、`device`、`is_stub`（真实引擎另有 `raw_text`、`level_dbfs`、`silence_gated`） | INVALID_INPUT、AUDIO_FORMAT_UNSUPPORTED、AUDIO_EMPTY、AUDIO_TOO_LONG、AUDIO_PATH_FORBIDDEN、AUDIO_NOT_FOUND、ENGINE_NOT_IMPLEMENTED、INTERNAL | `ASR_ENGINE=sensevoice`：SenseVoice-Small 本地 CPU（第 12 章）；`stub`：校验 WAV 后返回占位文本 |
 | `kb_search` | unary | `query`、`top_k` | `hits[]`（`doc_name`、`doc_title`、`chunk_id`、`snippet`、`score`、`retriever`）、`elapsed_ms` | INVALID_INPUT、INDEX_NOT_READY | 文档问答开启时真检索（BM25 + 向量，RRF）；否则 1 条占位片段 |
@@ -143,13 +143,13 @@ avatar-agent/
 与任务书接口表的细化之处（名称与含义不变，只把形态定具体）：
 
 - `kb_answer` 的「会话上下文」由 `session_id` 指向的服务端会话提供，前端不回传历史。这样能防止前端篡改上下文或串话，`session_reset` 也只需清一处。
-- `asr_transcribe` 的「音频流/音频文件」落成 base64 字节或仓库内文件路径：一期是一问一段整段识别，不做流式识别。
+- `asr_transcribe` 的「音频流/音频文件」落成 base64 字节或仓库内文件路径：现阶段是一问一段整段识别，不做流式识别。
 - `eval_run` 的「题集（音频文件集）」用题集 id 指向 `data/eval/` 下的题集，题集文件里登记每题的音频路径。
 - 「首包到达」与「起播」分开：`tts_synthesize` 只负责交付首包，何时出声由状态机决定（见 6.5）。
 
-## 6. 状态机时序设计（一期第 1 单核心）
+## 6. 状态机时序设计（骨架与状态机阶段第 1 单核心）
 
-机器可读的配置：`web/config/avatar-state-machine.json`；行为基准用例：`web/config/avatar-state-machine.cases.json`；参考实现：`avatar_agent/statemachine/engine.py`；校验器：`avatar_agent/statemachine/config.py`。本单只定设计与配置，不写播放器（第三期）。
+机器可读的配置：`web/config/avatar-state-machine.json`；行为基准用例：`web/config/avatar-state-machine.cases.json`；参考实现：`avatar_agent/statemachine/engine.py`；校验器：`avatar_agent/statemachine/config.py`。本单只定设计与配置，不写播放器（播放器实现阶段）。
 
 ### 6.1 五状态
 
@@ -239,7 +239,7 @@ stateDiagram-v2
 - **驻留只管画面**：录音、ASR 请求、TTS 请求都不因驻留而推迟。驻留期间唯一被推迟的是「起播」（见 6.5），而且只发生在链路快于驻留的少数情况。
 - **同一毫秒的处理顺序**：先结算到期的挂起转移；外部事件先于恰好同刻到点的定时器（例如 `playback_end` 正好在无声超时那一刻到达，记为正常播完 T12，不记为强制回落）；多个定时器同刻到点按配置里的声明顺序。用例「同一毫秒：播报结束恰好撞上无声超时」钉住这条。
 
-数值与理由（设计初值，第三期接上真实播放器后按实测调，改动须过 `check-config`）：
+数值与理由（设计初值，播放器实现阶段接上真实播放器后按实测调，改动须过 `check-config`）：
 
 | 参数 | 值 | 理由 |
 |---|---|---|
@@ -249,7 +249,7 @@ stateDiagram-v2
 | thinking 驻留 | 600 | 「思考脸是拿来演等待的」：即使命中缓存，思考脸也要让观众看清；ASR + 检索 + 生成 + 首包实际远超 600 ms，正常不会推迟起播 |
 | speaking 驻留 | 300 | 极短回答（< 300 ms 音频）播完后嘴最多再动 300 ms，可接受；取淡入淡出时长再留 100 ms 余量 |
 | fallback 驻留 | 600 | 兜底话术极短时致歉表情也要停留到观众能看清。不取更长：兜底片段由致歉语音驱动、画面里嘴在动，驻留越长，话术播完后对着静音动嘴越久 |
-| `vad.speech_start_min_ms` / `end_silence_ms` / `min_speech_ms` | 200 / 700 / 400 | 常见 VAD 判停取值；第二期用真实麦克风标定 |
+| `vad.speech_start_min_ms` / `end_silence_ms` / `min_speech_ms` | 200 / 700 / 400 | 常见 VAD 判停取值；语音链路接入阶段用真实麦克风标定 |
 
 **已裁定：兜底状态最小驻留 `fallback.min_dwell_ms = 600`**（理由：兜底话音短，驻留过长会出现话音已落而嘴还在动）。
 
@@ -261,7 +261,7 @@ stateDiagram-v2
 2. 状态机返回 `applied`（立即生效）或 `deferred`（带 `effective_at_ms`）。
 3. 播放器在生效时刻同时做两件事：开始播放音频、开始淡入说话视频。
 
-所以「切说话」和「出声」是同一时刻。兜底同理：拒答判定后立即切兜底，兜底话术音频在切换生效时刻起播。兜底话术的几个变体在页面加载时预先合成并缓存，起播几乎没有等待。`alignment.max_av_offset_ms=150` 是任务书第 8 章「状态切换时间戳与 TTS 首包/结束时间戳对齐误差在配置阈值内」的阈值：第四、五期抽查日志时，切说话时刻与音频实际起播时刻之差超过它就算不合格。**已裁定：`alignment.max_av_offset_ms = 150`（初值已裁定，素材出来后按实测观感可再调）。**
+所以「切说话」和「出声」是同一时刻。兜底同理：拒答判定后立即切兜底，兜底话术音频在切换生效时刻起播。兜底话术的几个变体在页面加载时预先合成并缓存，起播几乎没有等待。`alignment.max_av_offset_ms=150` 是任务书第 8 章「状态切换时间戳与 TTS 首包/结束时间戳对齐误差在配置阈值内」的阈值：后续阶段抽查日志时，切说话时刻与音频实际起播时刻之差超过它就算不合格。**已裁定：`alignment.max_av_offset_ms = 150`（初值已裁定，素材出来后按实测观感可再调）。**
 
 ### 6.6 超时与强制回落：定时器
 
@@ -292,7 +292,7 @@ stateDiagram-v2
 
 - 待机、聆听开麦；思考、说话、兜底闭麦（`mic=gated`）。闭麦期间 VAD 的开口事件被状态机忽略，避免数字人自己的声音被录进去误触发；任务书必做的是轻量打断（点击或按键），双工打断是可选项。
 - 打断（`interrupt`）时前端做三件事：停播并清空待播音频队列；`abort()` 在途的 `kb_answer` / `tts_synthesize` 请求；向状态机投递 `interrupt`，状态机立即回聆听并布防 `listening_no_speech`。
-- 服务端收到连接断开即关闭生成器，停止生成，被打断的这一问不写入会话（第二期实现）。
+- 服务端收到连接断开即关闭生成器，停止生成，被打断的这一问不写入会话（语音链路接入阶段实现）。
 - 不只打断要清理。每条转移带 `effects` 清理动作，切换生效时（顺延的转移在 `effective_at_ms`）由前端执行：`stop_playback`（停播并清空待播队列）、`abort_requests`（中止在途请求）、`mark_truncated`（字幕标注「回答已中断」、日志记为截断）。说话、兜底除正常播完外的所有出口都必须带停播与中止，说话的这类出口（重置除外）还要带截断标注；思考除首包、拒答、没听清外的出口必须带中止。这样强制回落之后迟到的音频不会在待机里播出来（有声无嘴），回答被截断也有字幕提示。校验器逐条检查。
 
 ### 6.8 配置结构
@@ -305,7 +305,7 @@ stateDiagram-v2
 | `events.<名>` | `source`（vad / backend / player / timer / console）、`label`、`bypass_dwell`（只有打断、重置、强制切换可为 true）、`requires_target` 与 `effects`（只有 force_state） |
 | `transitions[]` | `id`、`from`（状态键或 `*`）、`event`、`to`、`rule`（依据说明）、`fallback_kind`（进兜底的边必填）、`effects`（清理动作） |
 | `effects` | 清理动作说明：stop_playback / abort_requests / mark_truncated（名称固定） |
-| `fallback_kinds` | 兜底话术类别：out_of_scope / not_heard / system_error（话术变体轮换在第四期） |
+| `fallback_kinds` | 兜底话术类别：out_of_scope / not_heard / system_error（话术变体轮换在日志与兜底完善阶段） |
 | `vad` | VAD 层防抖参数 |
 | `alignment` | 起播门控开关、对齐误差阈值 |
 | `presentation` | 淡入淡出时长、预加载策略、降级方式（静态图 + 呼吸缩放：`scale_max`、`period_ms`） |
@@ -313,7 +313,7 @@ stateDiagram-v2
 ### 6.9 参考实现与行为基准
 
 - `avatar_agent/statemachine/engine.py` 是纯逻辑实现，时钟由调用方注入，可以确定性回放。后端 `avatar_set_state` 用它做影子状态机（服务端单调时钟）。
-- `web/config/avatar-state-machine.cases.json` 有 19 条时序用例，覆盖全部硬规则、驻留顺延与覆盖、例外通道、各定时器、越序忽略、同毫秒排序与清理动作。用例文件的 `config_version` 必须等于配置的 `version`，否则回放直接失败。**第三期的 JS 状态机必须跑通同一份用例**，两边行为以用例为准对齐。改配置数值时同步改用例里的时间点。
+- `web/config/avatar-state-machine.cases.json` 有 19 条时序用例，覆盖全部硬规则、驻留顺延与覆盖、例外通道、各定时器、越序忽略、同毫秒排序与清理动作。用例文件的 `config_version` 必须等于配置的 `version`，否则回放直接失败。**播放器实现阶段的 JS 状态机必须跑通同一份用例**，两边行为以用例为准对齐。改配置数值时同步改用例里的时间点。
 - `python -m avatar_agent check-config` 校验配置并回放全部用例；冒烟自检还会对配置做 18 种篡改（其中 9 种来自独立审查找出的反例），确认校验器每种都能拦住。
 
 ### 6.10 考虑过但没采用的做法
@@ -387,11 +387,11 @@ python scripts/smoke_check.py                # 冒烟自检（起子进程服务
 
 | 事项 | 归属 |
 |---|---|
-| 分段日志落盘格式（每问一条：各段耗时、token、TTS 字符、状态时间线）与前端上报方式；评测已逐题落 results/eval-items.json，演示台每问打点在 `window.__voiceLog` | 第四期 |
-| 静态文件服务支持 HTTP Range（`<video>` 拖动与部分浏览器循环需要） | 第三期 |
-| JS 状态机实现并跑通同一份时序用例 | 第三期 |
-| `alignment.max_av_offset_ms` 阈值确认 | 主聊 |
-| 兜底话术变体与预合成缓存；`session_reset` 同时恢复文档集 | 第四期 |
+| 分段日志落盘格式（每问一条：各段耗时、token、TTS 字符、状态时间线）与前端上报方式；评测已逐题落 results/eval-items.json，演示台每问打点在 `window.__voiceLog` | 日志与兜底完善 |
+| 静态文件服务支持 HTTP Range（`<video>` 拖动与部分浏览器循环需要） | 播放器实现 |
+| JS 状态机实现并跑通同一份时序用例 | 播放器实现 |
+| `alignment.max_av_offset_ms` 阈值确认 | 项目维护方 |
+| 兜底话术变体与预合成缓存；`session_reset` 同时恢复文档集 | 日志与兜底完善 |
 
 ## 11. 数据库语音问答（企业接口预留第 1 项，真实现）
 
