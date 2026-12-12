@@ -32,6 +32,48 @@
       },
       "license_note": "虚构人物；SDXL base 1.0 按其模型卡许可（CreativeML OpenRAIL++-M）使用。",
       "status": "ready"
+    },
+    {
+      "image_id": "listening",
+      "role": "聆听变体：微微侧头专注",
+      "file": "production/source-images/listening.png",
+      "origin": "derived",
+      "derived_from": "main",
+      "generator": {
+        "tool": null,
+        "version": null,
+        "prompt_file": null
+      },
+      "license_note": null,
+      "status": "planned"
+    },
+    {
+      "image_id": "thinking",
+      "role": "思考变体：目光上移",
+      "file": "production/source-images/thinking.png",
+      "origin": "derived",
+      "derived_from": "main",
+      "generator": {
+        "tool": null,
+        "version": null,
+        "prompt_file": null
+      },
+      "license_note": null,
+      "status": "planned"
+    },
+    {
+      "image_id": "fallback",
+      "role": "兜底变体：致歉微表情",
+      "file": "production/source-images/fallback.png",
+      "origin": "derived",
+      "derived_from": "main",
+      "generator": {
+        "tool": null,
+        "version": null,
+        "prompt_file": null
+      },
+      "license_note": null,
+      "status": "planned"
     }
   ],
   "states": {
