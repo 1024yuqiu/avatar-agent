@@ -2,7 +2,9 @@
   "schema": "avatar-db-templates",
   "version": "2026-12-12",
   "notice": "屿杉科技示例库：数据均为虚构，仅做演示用途。模板里的 SQL 只许 SELECT、只许查白名单表、值只走 :name 参数绑定。",
-  "defaults": { "year": 2026 },
+  "defaults": {
+    "year": 2026
+  },
   "examples": [
     "唐棠的年假还剩几天？",
     "顾行之的报销单到哪一步了？",
@@ -13,15 +15,46 @@
   ],
   "vocab": {
     "departments": {
-      "总经理办公室": ["总经办"],
-      "技术中心运维部": ["运维部", "运维", "技术中心运维"],
-      "研发部": ["研发", "研发中心"],
-      "财务部": ["财务"],
-      "人力资源部": ["人力资源", "人事部", "人事"],
-      "客户成功部": ["客户成功"],
-      "行政部": ["行政"]
+      "总经理办公室": [
+        "总经办"
+      ],
+      "技术中心运维部": [
+        "运维部",
+        "运维",
+        "技术中心运维"
+      ],
+      "研发部": [
+        "研发",
+        "研发中心"
+      ],
+      "财务部": [
+        "财务"
+      ],
+      "人力资源部": [
+        "人力资源",
+        "人事部",
+        "人事"
+      ],
+      "客户成功部": [
+        "客户成功"
+      ],
+      "行政部": [
+        "行政"
+      ]
     },
-    "people": ["沈亦舟", "陈默", "周屿", "林晚", "苏晴", "顾行之", "白露", "何嘉", "唐棠", "罗放", "方亦圆"]
+    "people": [
+      "沈亦舟",
+      "陈默",
+      "周屿",
+      "林晚",
+      "苏晴",
+      "顾行之",
+      "白露",
+      "何嘉",
+      "唐棠",
+      "罗放",
+      "方亦圆"
+    ]
   },
   "routing": {
     "db_anchor": "示例库|数据库|数据表|库里|表里|(?:员工|部门|报销单|会议室|年假余额|薪资|工资|用户|系统|所有|全部|哪些)表|'|--|=|;|(?i:demo_|sql|select|table|information_schema|mysql\\.|pg_)",
@@ -41,30 +74,44 @@
       "title": "员工年假余额",
       "patterns": [
         "(?:(?P<year>\\d{4})年的?)?(?P<person>[\\u4e00-\\u9fff]{2,4}?)的?(?:今年的?)?(?:年假|年休假)(?:还|一共还)?(?:剩|剩下|剩余|有)(?:多少|几)天?(?:假)?",
-        "(?P<person>[\\u4e00-\\u9fff]{2,4}?)的?(?:今年的?)?(?:年假|年休假)余额(?:是多少|还有多少|多少)?"
+        "(?P<person>[\\u4e00-\\u9fff]{2,4}?)的?(?:今年的?)?(?:年假|年休假)余额(?:是多少|还有多少|多少)?",
+        "(?:(?P<year>\\d{4})年的?)?(?P<person>[\\u4e00-\\u9fff]{2,4}?)还有(?:多少|几)天(?:的)?(?:年假|年休假)(?:了)?"
       ],
       "intent_hint": "(?:年假|年休假).*(?:还剩|剩余|剩多少|剩几|余额)",
       "params": {
-        "person": { "type": "person", "label": "员工姓名" },
-        "year": { "type": "year", "label": "年份", "optional": true }
+        "person": {
+          "type": "person",
+          "label": "员工姓名"
+        },
+        "year": {
+          "type": "year",
+          "label": "年份",
+          "optional": true
+        }
       },
       "sql": "SELECT e.name, b.leave_year, b.annual_total, b.annual_used, b.annual_total - b.annual_used AS annual_left FROM demo_employee e JOIN demo_leave_balance b ON b.emp_no = e.emp_no WHERE e.name = :person AND b.leave_year = :year",
       "answer": {
         "one": "示例库显示，{name}{leave_year}年的年假共{annual_total}天，已休{annual_used}天，还剩{annual_left}天。",
         "empty": "示例库里没有查到{person}{year}年的年假记录。"
       },
-      "table_labels": { "demo_employee": "员工表", "demo_leave_balance": "年假余额表" }
+      "table_labels": {
+        "demo_employee": "员工表",
+        "demo_leave_balance": "年假余额表"
+      }
     },
     {
       "id": "claim_status",
       "title": "员工报销单进度",
       "patterns": [
-        "(?P<person>[\\u4e00-\\u9fff]{2,4}?)(?:的|提交的|最近的|最近提交的)?报销(?:单)?(?:审批)?(?:到哪一步了|到哪了|走到哪了|什么状态|是什么状态|状态|状态如何|状态怎么样|进度|进度如何|批了吗|审完了吗)",
+        "(?P<person>[\\u4e00-\\u9fff]{2,4}?)(?:的|提交的|最近的|最近提交的)?报销(?:单)?(?:审批)?(?:到哪一步了|到哪了|审到哪了|审到哪一步了|走到哪了|什么状态|是什么状态|状态|状态如何|状态怎么样|进度|进度如何|批了吗|审完了吗)",
         "查(?:一下|询)?(?P<person>[\\u4e00-\\u9fff]{2,4}?)的报销(?:单)?(?:进度|状态)?"
       ],
       "intent_hint": "报销.*(?:到哪|状态|进度|批了吗|审完)",
       "params": {
-        "person": { "type": "person", "label": "员工姓名" }
+        "person": {
+          "type": "person",
+          "label": "员工姓名"
+        }
       },
       "sql": "SELECT c.claim_no, c.category, c.amount, c.submit_date, c.status, c.approver_name FROM demo_expense_claim c JOIN demo_employee e ON e.emp_no = c.emp_no WHERE e.name = :person ORDER BY c.submit_date DESC, c.claim_no DESC LIMIT 5",
       "answer": {
@@ -72,25 +119,33 @@
         "each": "单号{claim_no}，{category}{amount}元，{submit_date}提交，当前{status}，审核人{approver_name}。",
         "empty": "示例库里没有查到{person}的报销单。"
       },
-      "table_labels": { "demo_expense_claim": "报销单表", "demo_employee": "员工表" }
+      "table_labels": {
+        "demo_expense_claim": "报销单表",
+        "demo_employee": "员工表"
+      }
     },
     {
       "id": "dept_headcount",
       "title": "部门人数",
       "patterns": [
-        "(?P<dept>[\\u4e00-\\u9fff]{2,8}?)(?:现在|目前)?(?:一共|总共)?有多少(?:人|个人|员工|名员工)",
+        "(?P<dept>[\\u4e00-\\u9fff]{2,8}?)(?:现在|目前)?(?:一共|总共)?有?多少(?:人|个人|员工|名员工)",
         "(?P<dept>[\\u4e00-\\u9fff]{2,8}?)(?:的)?(?:人数|员工数|编制)(?:是多少|有多少)?"
       ],
       "intent_hint": "部.*(?:多少人|人数|员工数)",
       "params": {
-        "dept": { "type": "dept", "label": "部门名称" }
+        "dept": {
+          "type": "dept",
+          "label": "部门名称"
+        }
       },
       "sql": "SELECT dept_name, headcount, head_name FROM demo_department WHERE dept_name = :dept",
       "answer": {
         "one": "示例库显示，{dept_name}目前有{headcount}人，部门负责人：{head_name}。",
         "empty": "示例库里没有查到{dept}的人数记录。"
       },
-      "table_labels": { "demo_department": "部门表" }
+      "table_labels": {
+        "demo_department": "部门表"
+      }
     },
     {
       "id": "employee_dept",
@@ -101,14 +156,20 @@
       ],
       "intent_hint": "(?:哪个部门|部门是什么|岗位是什么)",
       "params": {
-        "person": { "type": "person", "label": "员工姓名" }
+        "person": {
+          "type": "person",
+          "label": "员工姓名"
+        }
       },
       "sql": "SELECT e.name, d.dept_name, e.title, e.office FROM demo_employee e JOIN demo_department d ON d.dept_id = e.dept_id WHERE e.name = :person",
       "answer": {
         "one": "示例库显示，{name}在{dept_name}，岗位是{title}，办公地点为{office}。",
         "empty": "示例库里没有查到名叫{person}的员工。"
       },
-      "table_labels": { "demo_employee": "员工表", "demo_department": "部门表" }
+      "table_labels": {
+        "demo_employee": "员工表",
+        "demo_department": "部门表"
+      }
     },
     {
       "id": "month_claim_total",
@@ -118,19 +179,40 @@
       ],
       "intent_hint": "月.*报销.*(?:总额|总金额|合计|多少钱)",
       "params": {
-        "year": { "type": "year", "label": "年份", "optional": true },
-        "month": { "type": "month", "label": "月份" }
+        "year": {
+          "type": "year",
+          "label": "年份",
+          "optional": true
+        },
+        "month": {
+          "type": "month",
+          "label": "月份"
+        }
       },
       "derived": {
-        "start_date": { "fn": "month_start", "args": ["year", "month"] },
-        "end_date": { "fn": "next_month_start", "args": ["year", "month"] }
+        "start_date": {
+          "fn": "month_start",
+          "args": [
+            "year",
+            "month"
+          ]
+        },
+        "end_date": {
+          "fn": "next_month_start",
+          "args": [
+            "year",
+            "month"
+          ]
+        }
       },
       "sql": "SELECT COUNT(*) AS claim_count, COALESCE(SUM(amount), 0) AS total_amount FROM demo_expense_claim WHERE submit_date >= :start_date AND submit_date < :end_date",
       "answer": {
         "one": "示例库显示，{year}年{month}月共提交报销单{claim_count}张，合计{total_amount}元。",
         "empty": "示例库里没有查到{year}年{month}月的报销记录。"
       },
-      "table_labels": { "demo_expense_claim": "报销单表" }
+      "table_labels": {
+        "demo_expense_claim": "报销单表"
+      }
     },
     {
       "id": "rooms_by_capacity",
@@ -141,7 +223,12 @@
       ],
       "intent_hint": "会议室.*(?:容纳|能坐|人以上)|(?:容纳|能坐|人以上).*会议室",
       "params": {
-        "seats": { "type": "int", "label": "人数", "min": 1, "max": 200 }
+        "seats": {
+          "type": "int",
+          "label": "人数",
+          "min": 1,
+          "max": 200
+        }
       },
       "sql": "SELECT room_code, room_name, capacity, equipment FROM demo_meeting_room WHERE capacity >= :seats ORDER BY capacity DESC, room_code",
       "answer": {
@@ -149,7 +236,9 @@
         "each": "{room_name}，可坐{capacity}人，设备有{equipment}。",
         "empty": "示例库里没有能容纳{seats}人及以上的会议室。"
       },
-      "table_labels": { "demo_meeting_room": "会议室表" }
+      "table_labels": {
+        "demo_meeting_room": "会议室表"
+      }
     }
   ]
 }

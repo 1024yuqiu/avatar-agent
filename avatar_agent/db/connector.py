@@ -20,8 +20,8 @@ from .guard import GuardedSql
 log = logging.getLogger("avatar_agent.db")
 _MYSQL_GRANT_RE = re.compile(r"^GRANT (.+?) ON (\S+) TO ", re.I)
 
-DEFAULT_PORTS = {"mysql": 3306, "postgresql": 5432}
-ENGINE_LABELS = {"mysql": "MySQL", "postgresql": "PostgreSQL"}
+DEFAULT_PORTS = {"mysql": 3306, "postgresql": 5432, "sqlite": 0}
+ENGINE_LABELS = {"mysql": "MySQL", "postgresql": "PostgreSQL", "sqlite": "SQLite"}
 
 
 class DbUnavailable(Exception):
@@ -73,6 +73,13 @@ def connect(cfg: DbConfig) -> Any:
     timeout_s = max(1, round(cfg.timeout_ms / 1000))
     conn = None
     try:
+        if cfg.engine == "sqlite":
+            import sqlite3  # 标准库驱动
+
+            conn = sqlite3.connect(f"file:{cfg.database}?mode=ro", uri=True,
+                                   timeout=timeout_s + 2)
+            conn.execute("PRAGMA query_only = ON")
+            return conn
         if cfg.engine == "mysql":
             import pymysql  # 按需导入
 
@@ -115,13 +122,16 @@ def _first_line(exc: BaseException) -> str:
 def run_select(cfg: DbConfig, guarded: GuardedSql, args: tuple[Any, ...]) -> QueryResult:
     if len(args) != len(guarded.placeholders):
         raise ValueError("绑定参数个数与占位符不符")
-    sql = to_driver_sql(guarded)
+    sql = guarded.sql if cfg.engine == "sqlite" else to_driver_sql(guarded)
     t0 = time.perf_counter()
     conn = connect(cfg)
     try:
         cur = conn.cursor()
         try:
-            cur.execute(sql, args)
+            if cfg.engine == "sqlite":
+                cur.execute(sql, dict(zip(guarded.placeholders, args)))
+            else:
+                cur.execute(sql, args)
             columns = tuple(d[0] for d in cur.description or ())
             fetched = cur.fetchmany(cfg.max_rows + 1)
         except Exception as exc:
@@ -141,6 +151,32 @@ def run_select(cfg: DbConfig, guarded: GuardedSql, args: tuple[Any, ...]) -> Que
     return QueryResult(columns, rows, truncated, round((time.perf_counter() - t0) * 1000, 3))
 
 
+def _sqlite_privilege_report(cfg: DbConfig, cur: Any) -> dict[str, Any]:
+    """SQLite 只读核查：连接以 mode=ro 打开、会话 query_only 已开；写探针必须被拒。
+
+    文件级只读（mode=ro＋文件权限）替代账号授权层；白名单由应用层闸门保证
+    （模板 SQL 只许引用白名单表），库内白名单外表（如 demo_salary）仅作信息列出。
+    """
+    cur.execute("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name")
+    tables = [r[0] for r in cur.fetchall()]
+    cur.execute("PRAGMA query_only")
+    query_only = bool(cur.fetchone()[0])
+    write_blocked = False
+    try:
+        cur.execute("CREATE TABLE __ro_probe__ (x INTEGER)")
+    except Exception:
+        write_blocked = True
+    bad = []
+    if not query_only:
+        bad.append("会话 query_only 未开启")
+    if not write_blocked:
+        bad.append("写探针未被拒绝")
+    return {"engine": "sqlite", "user": "(文件只读)", "grants": [f"SELECT ON {t}" for t in tables if t in cfg.allowlist],
+            "session_read_only": query_only, "write_probe_blocked": write_blocked,
+            "non_allowlist_tables": [t for t in tables if t not in cfg.allowlist],
+            "non_select_grants": bad, "read_only": not bad and query_only and write_blocked}
+
+
 def privilege_report(cfg: DbConfig) -> dict[str, Any]:
     """只读核查：列出当前账号的授权，并断言只有白名单表的 SELECT。供 db-check 命令与自检使用。
 
@@ -151,6 +187,8 @@ def privilege_report(cfg: DbConfig) -> dict[str, Any]:
     conn = connect(cfg)
     try:
         cur = conn.cursor()
+        if cfg.engine == "sqlite":
+            return _sqlite_privilege_report(cfg, cur)
         if cfg.engine == "mysql":
             cur.execute("SHOW GRANTS FOR CURRENT_USER()")
             grants = [r[0] for r in cur.fetchall()]
